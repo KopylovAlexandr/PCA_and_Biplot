@@ -5,6 +5,10 @@ import requests
 import datetime
 from sklearn.decomposition import PCA
 
+#Игнорируем предупреждения и пропускаем проверки сертификата
+import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 # 1. Сбор данных через API Мосбиржи (MOEX ISS)
 tickers = [
     # 1. Финансовый сектор (зависят от ставки ЦБ)
@@ -28,14 +32,15 @@ tickers = [
     'GMKN'   # Норникель
 ]
 end_date = datetime.date.today()
-start_date = end_date - datetime.timedelta(days=365) # За последний год
+start_date = end_date - datetime.timedelta(days=366) # За последний год
 
+#Загрузка данных с сайта Мосбиржи
 print("Загрузка данных с Мосбиржи...")
 df_list = []
 for ticker in tickers:
     url = f"https://iss.moex.com/iss/history/engines/stock/markets/shares/boards/TQBR/securities/{ticker}.json?from={start_date}&till={end_date}"
     try:
-        response = requests.get(url)
+        response = requests.get(url, verify=False)
         data = response.json()
         columns = data['history']['columns']
         values = data['history']['data']
@@ -48,13 +53,14 @@ for ticker in tickers:
     except Exception as e:
         print(f"Ошибка загрузки {ticker}")
 
-# Объединяем и сохраняем в файл (для офлайн-запуска на защите)
+# Объединяем и сохраняем в файл 
 df = pd.concat(df_list, axis=1).dropna()
 df.to_csv("moex_quotes.csv")
 print(f"Данные сохранены в 'moex_quotes.csv'. Размер: {df.shape}")
 
 # 2. Предобработка: доходности и стандартизация
-returns = df.pct_change().dropna()
+#Вместо цены используем доходность
+returns = df.pct_change().dropna() 
 # Стандартизация: вычитаем среднее, делим на ст. отклонение
 Z = (returns - returns.mean()) / returns.std(ddof=1)
 X_c = Z.values 
